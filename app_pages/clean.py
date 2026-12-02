@@ -3,14 +3,21 @@ from pathlib import Path
 import numpy as np
 import streamlit as st
 
-from app_pages.shared import clusters, csv_bytes, reasons, require_raw, rules, sticky, subset_key, vectors
+from app_pages.shared import (clusters, csv_bytes, hint, reasons, require_raw, rules, stepper, sticky, subset_key,
+                               vectors)
 from sota import cleaning, text
 from sota.cleaning import Rules
 
 RULES_DIR = Path(__file__).resolve().parents[1] / "rules"
 
 st.title("Limpiar")
-st.caption("Quita los artículos que no son del tema. La app los agrupa y te muestra primero los más distintos; cada decisión queda en una regla que puedes reutilizar.")
+stepper(1)
+st.caption("Las búsquedas siempre traen artículos de otros temas (p. ej. *vessel* también es *vaso sanguíneo*). "
+           "La app agrupa los artículos y te pregunta grupo por grupo si son de tu tema; cada decisión queda en "
+           "una regla que puedes reutilizar.")
+hint("En este ejemplo, *hybrid* también trajo papers de *hybrid deep learning* (detección de enfermedades en "
+     "peces) y *aquaculture* trajo imágenes satelitales (SAR) de cultivos. Responde **No** a esos grupos y **Sí** a "
+     "los de energía, baterías o microrredes. Si un grupo está mezclado, revísalo uno a uno.")
 raw = require_raw()
 R = rules()
 hist = st.session_state.setdefault("history", [])  # [(attr, values)] for undo
@@ -100,14 +107,59 @@ def term_picker(terms: list[str], wkey: str, scope=None) -> list[str]:
 
 
 # ---------------- Clusters ----------------
+def review_cluster(ids: list) -> None:
+    st.session_state.review_ids = ids
+    st.session_state.clean_view = st.session_state._w_clean_view = "Revisión uno a uno"
+
+
 if view == "Grupos":
-    st.caption("Grupos ordenados del más **distinto** al resto (arriba suelen estar los temas ajenos, "
-               "p. ej. medicina por *vessel*). Selecciona uno para inspeccionarlo.")
-    k = sticky(st.number_input, "Cantidad de grupos", "k_clean", text.suggest_k(len(dk)), min_value=2, max_value=60, step=1)
+    k = sticky(st.number_input, "Cantidad de grupos", "k_clean", text.suggest_k(len(dk)), min_value=2, max_value=60,
+               step=1, help="Más grupos = grupos más pequeños y específicos.")
     labels = clusters(v, key, k)
-    summ = text.cluster_summary(v, labels, dk)
-    sel = st.dataframe(summ, hide_index=True, on_select="rerun", selection_mode="single-row", key=f"summ{k}",
-                       column_config={"distinto": st.column_config.ProgressColumn(min_value=0, max_value=1, format="%.2f")})
+    summ = text.cluster_summary(v, labels, dk)  # most distinct first: off-topic groups tend to be there
+    ok = st.session_state.setdefault("groups_ok", set())  # ids of groups answered "sí"
+    later = st.session_state.setdefault("groups_later", set())
+
+    def answered(c: int, pool: set) -> bool:  # groups change a bit after each removal: compare by members
+        return dk.loc[labels == c, "id"].isin(pool).mean() >= 0.8
+
+    order = [int(c) - 1 for c in summ["cluster"]]
+    pending = [c for c in order if not answered(c, ok) and not answered(c, later)]
+    pending += [c for c in order if c not in pending and not answered(c, ok)]  # "después" ones at the end
+    st.progress(1 - len(pending) / len(order), f"Grupos revisados: {len(order) - len(pending)} de {len(order)}")
+    if not pending:
+        st.success("Revisaste todos los grupos. Sigue con **Explorar**, o revisa uno a uno los artículos más "
+                   "atípicos en la vista *Revisión uno a uno*.")
+    else:
+        c = pending[0]
+        m = labels == c
+        idx = np.flatnonzero(m)
+        typical = idx[np.argsort(-(v.Z[idx] @ v.Z[idx].mean(axis=0)))][:6]
+        with st.container(border=True):
+            st.markdown(f"#### ¿Este grupo es de tu tema?  \n:gray[Grupo {c + 1} · {m.sum()} artículos]")
+            st.markdown("**Palabras que lo distinguen:** " + " · ".join(
+                f"`{t}`" for t in text.distinctive_terms(v, labels, 10)[c]))
+            st.markdown("**Algunos títulos:**\n" + "\n".join(f"- {dk.at[i, 'document_title']}" for i in typical))
+            ids = dk.loc[m, "id"].tolist()
+            b1, b2, b3, b4 = st.columns(4)
+            if b1.button("✅ Sí, se queda", type="primary", width="stretch", key=f"yes{c}{key}"):
+                ok.update(ids)
+                later.difference_update(ids)
+                st.rerun()
+            if b2.button(f"🗑️ No, eliminar ({m.sum()})", width="stretch", key=f"no{c}{key}"):
+                act([("exclude_ids", ids)], f"Eliminados {m.sum()} artículos (puedes deshacerlo en la barra lateral)")
+            b3.button("🔍 Mezclado: revisar uno a uno", width="stretch", on_click=review_cluster, args=(ids,),
+                      key=f"mix{c}{key}")
+            if b4.button("⏭️ Decidir después", width="stretch", key=f"later{c}{key}"):
+                later.update(ids)
+                st.rerun()
+
+    with st.expander("Vista avanzada: todos los grupos en una tabla"):
+        st.caption("Grupos ordenados del más **distinto** al resto. Selecciona uno para ver sus artículos, añadir "
+                   "términos a la regla o eliminarlo completo.")
+        sel = st.dataframe(summ, hide_index=True, on_select="rerun", selection_mode="single-row", key=f"summ{k}",
+                           column_config={"distinto": st.column_config.ProgressColumn(min_value=0, max_value=1,
+                                                                                      format="%.2f")})
     if sel.selection.rows:
         c = int(summ.loc[sel.selection.rows[0], "cluster"]) - 1
         m = labels == c
@@ -118,12 +170,7 @@ if view == "Grupos":
             act([("exclude_terms", picked)], f"Añadidos {len(picked)} términos")
         if b2.button(f"🗑️ Eliminar cluster completo ({m.sum()})"):
             act([("exclude_ids", dk.loc[m, "id"].tolist())], f"Eliminados {m.sum()} artículos")
-
-        def review_cluster(ids=dk.loc[m, "id"].tolist()):
-            st.session_state.review_ids = ids
-            st.session_state.clean_view = st.session_state._w_clean_view = "Revisión uno a uno"
-
-        b3.button("🔍 Revisar uno a uno", on_click=review_cluster)
+        b3.button("🔍 Revisar uno a uno", on_click=review_cluster, args=(dk.loc[m, "id"].tolist(),))
         st.dataframe(dk.loc[m, ["document_title", "publication_year", "publication_title", "ieee_terms"]],
                      hide_index=True, height=350)
 

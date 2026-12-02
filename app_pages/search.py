@@ -2,10 +2,11 @@ import datetime as dt
 
 import streamlit as st
 
-from app_pages.shared import client, csv_bytes, set_raw
+from app_pages.shared import GUIDE_CSV, client, csv_bytes, hint, set_raw, stepper
 from sota import data, ieee
 
 st.title("Buscar artículos")
+stepper(0)
 st.caption("Escribe tu tema, revisa cuántos artículos hay en IEEE Xplore y descarga los que necesites.")
 if msg := st.session_state.pop("flash", None):
     st.success(msg)
@@ -45,11 +46,22 @@ def advanced_rows() -> str:
     return ieee.build_query([tuple(r) for r in rows])
 
 
+if ex := st.session_state.get("tutorial"):
+    hint(f"Este ejemplo ya trae **{len(raw):,} artículos** reales de IEEE Xplore sobre *{ex['name'].lower()}*, "
+         "descargados con la búsqueda avanzada de abajo (en cada fila, los términos se unen con OR y las filas con "
+         "AND). Con tu propia API key harías la búsqueda aquí mismo; sin key, puedes subir el CSV que exporta IEEE "
+         "Xplore. Mira la tabla al final de la página y pasa a **Limpiar**.")
+    with st.container(border=True):
+        for j, (op, terms, field) in enumerate(ex["rows"]):
+            st.markdown(f"{'**Buscar**' if j == 0 else f'**{op}**'} en *{field}*: `{terms}`")
+    st.page_link("app_pages/clean.py", label="Siguiente: limpiar →", icon="🧹")
+
 tab_api, tab_csv = st.tabs(["IEEE Xplore API", "Subir CSV"])
 
 with tab_api:
     if not st.session_state.api_key:
-        st.info("Ingresaste sin API key. Cierra sesión e ingresa con tu key para buscar, o usa **Subir CSV**.")
+        st.info("Ingresaste sin API key. Para buscar aquí, cierra sesión e ingresa con tu key; o descarga los "
+                "resultados desde IEEE Xplore y súbelos en la pestaña **Subir CSV**.")
     else:
         mode = st.segmented_control("Modo", ["Búsqueda avanzada", "Comando"], default="Búsqueda avanzada",
                                     key="q_mode", label_visibility="collapsed") or "Búsqueda avanzada"
@@ -127,7 +139,9 @@ with tab_api:
                         st.rerun()
 
 with tab_csv:
-    st.write("CSV exportados desde IEEE Xplore (*Export → CSV*) o descargados previamente desde esta app.")
+    st.write("CSV exportados desde IEEE Xplore o descargados antes desde esta app. No necesitas API key.")
+    with st.expander("¿Cómo descargo el CSV desde IEEE Xplore?", expanded=not st.session_state.api_key):
+        st.markdown(GUIDE_CSV)
     files = st.file_uploader("Archivos CSV", type="csv", accept_multiple_files=True)
     label = st.text_input("Etiqueta para estos archivos (opcional)", placeholder="p. ej. ShipPropulsion")
     merge_csv = st.toggle("Combinar con los datos ya cargados", value=raw is not None, disabled=raw is None,

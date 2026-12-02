@@ -1,0 +1,16 @@
+{
+ "name": "Electrificación de la acuicultura",
+ "query": "(\"Abstract\":aquaculture OR \"Abstract\":mariculture OR \"Abstract\":\"fish farm\" OR \"Abstract\":\"fish farming\" OR \"Abstract\":\"fish farms\" OR \"Abstract\":\"salmon farming\" OR \"Abstract\":\"fish cage\" OR \"Abstract\":\"net cage\") AND (\"Abstract\":battery OR \"Abstract\":batteries OR \"Abstract\":hybrid OR \"Abstract\":electrification OR \"Abstract\":microgrid OR \"Abstract\":\"renewable energy\" OR \"Abstract\":\"power supply\" OR \"Abstract\":\"energy supply\" OR \"Abstract\":\"energy system\" OR \"Abstract\":\"energy consumption\" OR \"Abstract\":solar OR \"Abstract\":wind OR \"Abstract\":\"wave energy\" OR \"Abstract\":diesel)",
+ "rows": [
+  [
+   "AND",
+   "aquaculture OR mariculture OR \"fish farm\" OR \"fish farming\" OR \"fish farms\" OR \"salmon farming\" OR \"fish cage\" OR \"net cage\"",
+   "Abstract"
+  ],
+  [
+   "AND",
+   "battery OR batteries OR hybrid OR electrification OR microgrid OR \"renewable energy\" OR \"power supply\" OR \"energy supply\" OR \"energy system\" OR \"energy consumption\" OR solar OR wind OR \"wave energy\" OR diesel",
+   "Abstract"
+  ]
+ ]
+}

@@ -30,3 +30,4 @@
 
 # Offline geodata (GeoNames extract)
 !sota/geodata/*
+!sota/examples/*

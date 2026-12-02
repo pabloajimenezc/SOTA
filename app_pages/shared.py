@@ -45,7 +45,7 @@ def sota_load(slug: str, version: str) -> pd.DataFrame:
     return data.add_links(store().load(slug))
 
 
-STICKY = ["topic_path", "topic_path_k", "k_topics", "k_clean", "explore_view", "clean_view", "map_sep", "map_lo", "map_hi", "map_ok", "map_custom"]
+STICKY = ["search_q", "groups_ok", "groups_later", "topic_path", "topic_path_k", "k_topics", "k_clean", "explore_view", "clean_view", "map_sep", "map_lo", "map_hi", "map_ok", "map_custom"]
 
 
 def sticky(widget, label: str, key: str, default, **kw):
@@ -142,3 +142,68 @@ def subset_key(mask: np.ndarray, tag: str = "") -> str:
 
 def csv_bytes(df: pd.DataFrame) -> bytes:
     return df.to_csv(index=False).encode("utf-8")
+
+
+# ---------------- Guidance for non-specialists ----------------
+EXAMPLES_DIR = __import__("pathlib").Path(__file__).resolve().parents[1] / "sota" / "examples"
+
+GUIDE_KEY = """\
+1. Entra a [developer.ieee.org](https://developer.ieee.org/getting_started) y pulsa **Register** (arriba a la
+   derecha). Te llegará un correo para confirmar la cuenta.
+2. Con tu cuenta (**Sign In**), solicita una key: cuenta en pocas palabras para qué usarás la API (p. ej. *revisión
+   del estado del arte para investigación*) e indica el sitio web de tu institución.
+3. IEEE revisa la solicitud. Las keys se emiten en horario hábil de EE.UU. (lunes a viernes, 8:00–17:00 hora del
+   este) y según el caso puede tardar más.
+4. Cuando esté aprobada, la key aparece en **My Account**. Cópiala y pégala aquí, en *Crear un SOTA*.
+
+La API es para uso académico o de investigación no comercial. Con una key estándar puedes hacer unas
+200 llamadas al día (200 artículos por llamada)."""
+
+GUIDE_CSV = """\
+1. Entra a [ieeexplore.ieee.org](https://ieeexplore.ieee.org) (desde la red de tu universidad, si puedes) y haz
+   tu búsqueda, o usa **Advanced Search** para combinar términos.
+2. Si quieres, filtra a la izquierda por años o tipo de publicación (Conferences, Journals…).
+3. Sobre la lista de resultados pulsa **Export** → pestaña **Results** → **Download**. Si no marcas artículos,
+   el archivo incluye todos los resultados. Si tu búsqueda es muy grande, divídela por rangos de años y
+   descarga varios archivos.
+4. Aquí, en **1 · Buscar → Subir CSV**, sube uno o varios archivos a la vez. Las columnas (título, abstract,
+   autores, afiliaciones, citas…) se reconocen solas y los artículos repetidos se eliminan."""
+
+STEPS = ["Buscar", "Limpiar", "Explorar", "Publicar"]
+NEXT = ["Busca un tema y descarga los artículos (o sube el CSV que exporta IEEE Xplore).",
+        "Revisa los grupos y elimina los que no son de tu tema.",
+        "Recorre temas, mapa y autores. Si quieres compartirlo, publícalo al final de la página.",
+        "Listo: tu SOTA aparece en *SOTA publicados*."]
+
+
+def stepper(current: int) -> None:
+    """Progress bar for people creating a SOTA: 1 Buscar ✓ › 2 Limpiar › 3 Explorar › 4 Publicar."""
+    ss = st.session_state
+    if "api_key" not in ss:
+        return
+    ss[f"visited_{current}"] = True
+    done = [ss.get("raw") is not None, bool(ss.get("visited_1")), bool(ss.get("visited_2")),
+            bool(ss.get("published_here"))]
+    chips = []
+    for i, name in enumerate(STEPS):
+        cls = "now" if i == current else ("done" if done[i] else "todo")
+        chips.append(f'<span class="step-chip {cls}">{"✓ " if done[i] and i != current else ""}{i + 1} · {name}</span>')
+    st.html(f'<div class="stepper">{" <span class=step-sep>›</span> ".join(chips)}</div>')
+    now = ("Ya tienes artículos cargados. " + NEXT[1]) if current == 0 and done[0] else NEXT[current]
+    st.caption(f"**Ahora:** {now}")
+
+
+def hint(text: str) -> None:
+    """Teaching note shown only in the guided example."""
+    if st.session_state.get("tutorial"):
+        st.info(text, icon="🎓")
+
+
+def start_example() -> None:
+    """Guided example without API key: a real IEEE download (aquaculture electrification), still uncleaned."""
+    info = json.loads((EXAMPLES_DIR / "acuicultura.json").read_text(encoding="utf-8"))
+    st.session_state.clear()
+    st.session_state.api_key = ""
+    set_raw(pd.read_parquet(EXAMPLES_DIR / "acuicultura.parquet"))
+    st.session_state.rules = Rules(name="ejemplo_acuicultura")
+    st.session_state.tutorial = info

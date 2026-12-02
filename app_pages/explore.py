@@ -5,9 +5,9 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-from app_pages.shared import (clusters, csv_bytes, published, reasons, require_raw, rules, sota_index, sticky,
-                               store, subset_key, vectors)
-from sota import data, geo, text, viz
+from app_pages.shared import (clusters, csv_bytes, hint, published, reasons, require_raw, rules, sota_index, stepper,
+                               sticky, store, subset_key, vectors)
+from sota import data, geo, insights, text, viz
 from sota.store import StoreError, make_meta, owner_id
 
 raw = require_raw()
@@ -18,6 +18,9 @@ if meta:
                f"{meta.get('created', '?')}")
 else:
     st.title("Tu estado del arte")
+    stepper(2)
+hint("Este es el resultado: los artículos que quedaron tras la limpieza, organizados en temas. Sigue el "
+     "**recorrido guiado** para conocer cada sección (puedes volver a verlo con el botón de la barra lateral).")
 kept = (reasons(raw) == "").to_numpy()
 df = raw[kept].reset_index(drop=True)
 if len(df) < 10:
@@ -83,7 +86,64 @@ def adjust_map(more_space: bool) -> None:
     ss.map_custom = True
 
 
+SECTIONS = ["📊 Resumen", "🧭 Temas", "🗺️ Mapa", "🔎 Buscar", "🌍 Dónde se investiga", "👥 Autores y revistas",
+            "📈 Qué está creciendo", "📄 Tabla"]
+# (section shown behind the dialog, title, text)
+TOUR = [
+    (SECTIONS[0], "👋 Bienvenido",
+     "Un **estado del arte (SOTA)** reúne los artículos científicos de un área para ver de un vistazo qué se "
+     "investiga, quién lo hace y hacia dónde va.\n\nArriba están las cifras clave. En la **barra lateral** puedes "
+     "filtrar por años y tipo de publicación, y elegir un **país destacado** cuyos artículos se marcan con su "
+     "bandera.\n\nEn 5 pasos te mostramos las secciones."),
+    (SECTIONS[0], "📊 Resumen",
+     "Lo esencial **en 30 segundos**: cuántos artículos hay, los temas más grandes y el que más crece, los países "
+     "e instituciones que más publican y el artículo más citado. Más abajo, las publicaciones por año."),
+    (SECTIONS[1], "🧭 Temas",
+     "Los artículos se agrupan solos por contenido. Cada **cuadro es un tema** y su tamaño es la cantidad de "
+     "artículos.\n\n**Haz clic en un cuadro** para ver sus subtemas, y así hasta llegar a un artículo. Con "
+     "*🏠 Todos los temas* vuelves al inicio."),
+    (SECTIONS[2], "🗺️ Mapa",
+     "Cada **punto es un artículo** y los parecidos quedan cerca: las zonas del mapa son áreas de investigación. "
+     "El tamaño indica las citas.\n\nEncierra puntos con el **lazo** para ver la lista de esos artículos con su "
+     "enlace a IEEE."),
+    (SECTIONS[3], "🔎 Buscar",
+     "Escribe lo que te interesa **con tus palabras, en inglés** (o pulsa una pregunta de ejemplo). La app encuentra "
+     "los artículos más parecidos aunque no usen exactamente esas palabras."),
+    (SECTIONS[4], "🌍 Dónde se investiga",
+     "Un mapa del mundo con las **universidades, centros y empresas** que publican en esta área. Haz clic en un "
+     "punto para ver sus artículos.\n\n¡Listo! Las demás secciones muestran autores, revistas, palabras en alza y "
+     "la tabla completa para descargar."),
+]
+
+
+def _tour_go(step: int | None) -> None:
+    ss = st.session_state
+    ss.tour_step = step
+    if step is not None:
+        ss.explore_view = ss._w_explore_view = TOUR[step][0]
+    ss.tour_jump = True
+
+
+@st.dialog("Recorrido guiado", width="medium", on_dismiss=lambda: _tour_go(None))
+def tour() -> None:
+    ss = st.session_state
+    if ss.pop("tour_jump", False):
+        st.rerun()  # show the new section behind the dialog
+    i = ss.tour_step
+    _, title, body = TOUR[i]
+    st.progress((i + 1) / len(TOUR), f"Paso {i + 1} de {len(TOUR)}")
+    st.markdown(f"#### {title}\n\n{body}")
+    c1, c2, c3 = st.columns(3)
+    c1.button("← Anterior", disabled=i == 0, on_click=_tour_go, args=(i - 1,), width="stretch")
+    last = i == len(TOUR) - 1
+    c2.button("Terminar" if last else "Siguiente →", type="primary", width="stretch",
+              on_click=_tour_go, args=(None if last else i + 1,))
+    c3.button("Saltar", on_click=_tour_go, args=(None,), width="stretch", disabled=last)
+
+
 with st.sidebar:
+    if st.button("🧭 Recorrido guiado", width="stretch", help="Una explicación paso a paso de cada sección."):
+        _tour_go(0)
     st.subheader("Ajustes")
     k = sticky(st.number_input, "Cantidad de temas", "k_topics", meta["k"] if meta else text.suggest_k(len(df)),
                min_value=2, max_value=60, step=1,
@@ -126,7 +186,7 @@ c = st.columns(5)
 c[0].metric("Artículos", f"{len(d):,}")
 c[1].metric("Desde", f"{yr[0]}")
 c[2].metric("Temas", k)
-c[3].metric("Fuentes", f"{d['publication_title'].nunique():,}")
+c[3].metric("Revistas y congresos", f"{d['publication_title'].nunique():,}")
 c[4].metric(country or "País", f"{int(d['destacado'].sum()):,}" if iso else "—")
 
 LINK = {"html_url": st.column_config.LinkColumn("enlace", display_text="abrir ↗"),
@@ -134,13 +194,22 @@ LINK = {"html_url": st.column_config.LinkColumn("enlace", display_text="abrir �
         "document_title": st.column_config.TextColumn("título", width="large"),
         "publication_year": st.column_config.NumberColumn("año", format="%d"),
         "publication_title": "revista / congreso", "article_citation_count": "citas"}
-SECTIONS = ["📊 Resumen", "🧭 Temas", "🗺️ Mapa", "🌍 Geografía", "🔎 Buscar", "👥 Autores", "📈 Tendencias",
-            "📄 Datos"]
+if ss.get("explore_view") not in SECTIONS:  # labels renamed since this session stored its choice
+    ss.pop("explore_view", None)
+    ss.pop("_w_explore_view", None)
+if not ss.get("tour_seen") and (meta or ss.get("tutorial")):  # first SOTA opened in this session
+    ss.tour_seen = True
+    _tour_go(0)
+    ss.pop("tour_jump", None)
 # Only the selected section runs (st.tabs would compute all of them, including the map).
 sec = sticky(st.segmented_control, "Sección", "explore_view", SECTIONS[0], options=SECTIONS,
              label_visibility="collapsed") or SECTIONS[0]
 
 if sec == SECTIONS[0]:
+    aff_d = aff[f[aff["doc"].to_numpy()]]
+    with st.container(border=True):
+        st.markdown("##### ⏱️ En 30 segundos")
+        st.markdown("\n".join(f"- {s}" for s in insights.highlights(d, labels[f], names, aff_d, country)))
     st.plotly_chart(viz.per_year(d, d["tipo"], title="Publicaciones por año"), width="stretch")
     st.subheader("Artículos más citados")
     st.dataframe(d.nlargest(20, "article_citation_count")[
@@ -249,7 +318,7 @@ elif sec == SECTIONS[2]:
         st.dataframe(d[d["id"].isin(ids)][["document_title", "publication_year", "tema", "destacado", "html_url"]],
                      hide_index=True, column_config=LINK)
 
-elif sec == SECTIONS[3]:
+elif sec == SECTIONS[4]:
     st.caption("Cada punto es una institución (universidad, centro o empresa) con artículos en este SOTA; su "
                "tamaño es la cantidad de artículos. **Haz clic en un punto** (o encierra varios) para ver sus "
                "publicaciones. Ubicación aproximada: ciudad de la afiliación.")
@@ -278,12 +347,20 @@ elif sec == SECTIONS[3]:
         c2.plotly_chart(viz.hbar(inst.set_index("institution")["docs"].head(12), "Instituciones con más artículos",
                                  "Artículos"), width="stretch")
 
-elif sec == SECTIONS[4]:
-    st.caption("Escribe uno o varios temas (uno por línea), en inglés. Encontramos los artículos más parecidos "
-               "y te mostramos en qué temas del SOTA caen.")
+elif sec == SECTIONS[3]:
+    st.caption("Escribe lo que buscas **con tus palabras, en inglés** (una búsqueda por línea). Encontramos los "
+               "artículos más parecidos aunque no usen exactamente esas palabras, y te mostramos en qué temas caen.")
+    examples = (meta or {}).get("examples") or insights.example_queries(names, labels)
+    ss.setdefault("search_q", examples[0] if examples else "")
+
+    def _use_example():
+        if ss.get("_ex_pick"):
+            ss.search_q = ss._ex_pick
+            ss._ex_pick = None
+
+    st.pills("Prueba con un ejemplo", examples, key="_ex_pick", on_change=_use_example)
     c1, c2 = st.columns([3, 1])
-    qs = [q.strip() for q in c1.text_area("¿Qué buscas?", "modular multilevel converter\nmodel predictive control",
-                                          height=110).splitlines() if q.strip()]
+    qs = [q.strip() for q in c1.text_area("¿Qué buscas?", key="search_q", height=110).splitlines() if q.strip()]
     n_nb = c2.number_input("Resultados por búsqueda", 10, 200, 30, step=10)
     if qs:
         sim = text.similar(v, qs)
@@ -356,4 +433,13 @@ if st.session_state.get("api_key"):
                 else:
                     sota_index.clear()
                     st.session_state.sota_meta = m
+                    st.session_state.published_here = True
                     st.success(f"Publicado: **{m['name']}**. Ya aparece en *SOTA publicados*.")
+elif st.session_state.get("tutorial"):
+    st.divider()
+    st.info("**Fin del ejemplo.** Con tu propia API key de IEEE (o el CSV que exporta IEEE Xplore) puedes armar el "
+            "SOTA de tu tema y publicarlo aquí. Usa *Salir del ejemplo* en la barra lateral para volver al inicio.",
+            icon="🎓")
+
+if ss.get("tour_step") is not None:
+    tour()
