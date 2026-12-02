@@ -82,7 +82,13 @@
   "bytes": 4696996,
   "map_sep": 0.5,
   "vectors": true,
-  "chile": 27
+  "chile": 27,
+  "examples": [
+   "battery electric ship propulsion",
+   "hybrid ship power system energy management",
+   "shore charging of electric ferries",
+   "fuel cell powered ship"
+  ]
  },
  {
   "slug": "modular-multilevel-cascaded-converters",
@@ -112,7 +118,13 @@
   "bytes": 6425582,
   "map_sep": 0.5,
   "vectors": true,
-  "chile": 311
+  "chile": 311,
+  "examples": [
+   "capacitor voltage balancing in modular multilevel converters",
+   "model predictive control of MMC",
+   "MMC HVDC fault ride-through",
+   "modular multilevel matrix converter"
+  ]
  },
  {
   "slug": "electrificacion-de-la-acuicultura",
@@ -221,7 +233,13 @@
   "map_sep": 0.5,
   "chile": 0,
   "bytes": 147866,
-  "vectors": true
+  "vectors": true,
+  "examples": [
+   "solar powered fish farm",
+   "offshore aquaculture microgrid",
+   "energy consumption of aquaculture",
+   "wave energy for fish farming"
+  ]
  },
  {
   "slug": "ferries-y-barcazas-electricas",
@@ -315,7 +333,13 @@
   "map_sep": 0.5,
   "chile": 0,
   "bytes": 178156,
-  "vectors": true
+  "vectors": true,
+  "examples": [
+   "battery electric ferry charging station",
+   "hybrid ferry energy management",
+   "fuel cell passenger ship",
+   "solar powered ferry boat"
+  ]
  },
  {
   "slug": "puertos-electricos-y-conexion-a-tierra",
@@ -451,7 +475,13 @@
   "map_sep": 0.5,
   "chile": 2,
   "bytes": 415266,
-  "vectors": true
+  "vectors": true,
+  "examples": [
+   "shore power grounding and safety",
+   "port microgrid energy management",
+   "cold ironing emissions reduction",
+   "berth allocation with shore power"
+  ]
  },
  {
   "slug": "baterias-marinas-seguridad-y-gestion",
@@ -550,7 +580,13 @@
   "map_sep": 0.5,
   "chile": 0,
   "bytes": 349165,
-  "vectors": true
+  "vectors": true,
+  "examples": [
+   "lithium-ion battery fire on ships",
+   "battery state of health estimation for ships",
+   "thermal runaway propagation",
+   "battery management system for electric ships"
+  ]
  },
  {
   "slug": "transferencia-de-energia-a-buques",
@@ -1343,6 +1379,12 @@
   "map_sep": 0.5,
   "chile": 2,
   "bytes": 416175,
-  "vectors": true
+  "vectors": true,
+  "examples": [
+   "wireless charging of electric ships",
+   "shore-to-ship power supply grounding",
+   "submarine battery charging",
+   "air independent propulsion fuel cell submarine"
+  ]
  }
 ]
