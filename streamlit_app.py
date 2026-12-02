@@ -30,6 +30,7 @@ h1 {letter-spacing: -0.02em; font-weight: 700;}
 </style>""")
 
 GALLERY = st.Page("app_pages/gallery.py", title="SOTA publicados", icon=":material/collections_bookmark:")
+SURVEY = st.Page("app_pages/survey.py", title="Conversemos", icon=":material/forum:")
 
 
 def home() -> None:
@@ -75,6 +76,14 @@ def home() -> None:
                     "explorar, con explicaciones en cada pantalla. Sin registro ni API key.")
         c2.button("Empezar el ejemplo", type="primary", width="stretch", on_click=start_example)
 
+    with st.container(border=True):
+        c1, c2 = st.columns([3, 1], vertical_alignment="center")
+        c1.markdown("##### 💬 Conversemos\n"
+                    "Cuéntanos quién eres y qué temas te interesan (1 minuto), o déjanos tus dudas e ideas para "
+                    "colaborar.")
+        if c2.button("Responder", width="stretch"):
+            st.switch_page(SURVEY)
+
     st.write("")
     s1, s2, s3 = st.columns(3)
     s1.markdown('<div class="step"><b>1 · Buscar.</b> Escribe un tema, mira cuántos artículos hay y descarga '
@@ -87,13 +96,14 @@ def home() -> None:
 
 if "api_key" not in st.session_state:
     pages = [st.Page(home, title="Inicio", icon=":material/home:", default=True), GALLERY,
-             st.Page("app_pages/explore.py", title="Explorar", icon=":material/insights:")]
+             st.Page("app_pages/explore.py", title="Explorar", icon=":material/insights:"), SURVEY]
 else:
     pages = [
         st.Page("app_pages/search.py", title="1 · Buscar", icon=":material/search:", default=True),
         st.Page("app_pages/clean.py", title="2 · Limpiar", icon=":material/filter_alt:"),
         st.Page("app_pages/explore.py", title="3 · Explorar", icon=":material/insights:"),
         GALLERY,
+        SURVEY,
     ]
     with st.sidebar:
         tutorial = st.session_state.get("tutorial")

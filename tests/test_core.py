@@ -196,3 +196,23 @@ def test_advanced_search_rows():
     assert q == ('(("Abstract":submarine OR "Abstract":AUV) AND ("All Metadata":charging)) '
                  'NOT ("Document Title":cable)')
     assert ieee.build_query([("AND", "", "Abstract")]) == ""
+
+
+def test_survey_issue_and_submit():
+    from sota import survey
+
+    title, body = survey.issue({"edad": "25 a 34", "sector": "Energía", "usos": ["Docencia"], "mensaje": "",
+                                "genero": None})
+    assert title == "Encuesta: Energía · 25 a 34" and "Docencia" in body and "genero" not in body
+    title, body = survey.issue({"mensaje": "¿Hay un SOTA de hidrógeno?\nGracias", "correo": "a@b.cl"})
+    assert title.startswith("❓ ¿Hay un SOTA") and "> Gracias" in body and "contacten" in body
+
+    sent = {}
+
+    class S:
+        def request(self, method, url, timeout, json, headers):
+            sent.update(url=url, json=json, auth=headers["Authorization"])
+            return FakeResp({}, 201)
+
+    survey.submit("me/private", "TOKEN", {"edad": "18 a 24"}, session=S())
+    assert sent["url"].endswith("/repos/me/private/issues") and sent["auth"] == "Bearer TOKEN"
