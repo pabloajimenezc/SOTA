@@ -1,5 +1,7 @@
-"""Short user survey ("Conversemos"). Each answer becomes an issue in a PRIVATE GitHub repo, so the owner gets
-an email for every new answer or question, and the answers never land in the public app repo.
+"""Short user survey ("Conversemos"). Each answer becomes an issue in a PRIVATE GitHub repo, so the answers never
+land in the public app repo. The issues are created with the owner's own token, and GitHub does not notify you of
+your own actions: to get an email per answer, turn on "Include your own updates" (GitHub → Settings →
+Notifications → Email), or use a token from a separate bot account that is a collaborator on the repo.
 
 Configure in .streamlit/secrets.toml:
     [survey]

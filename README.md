@@ -55,6 +55,19 @@ python -m venv .venv
    ```
 
    Sin token, la galería funciona igual en modo solo lectura (si el repo es público).
+5. Para recibir las respuestas de **Conversemos** (la encuesta): crea un repo **privado** (p. ej.
+   `SOTA-respuestas`) y un token *fine-grained* con acceso solo a ese repo y permiso *Issues: Read and write*.
+   Agrega en **Settings → Secrets**:
+
+   ```toml
+   [survey]
+   repo = "pabloajimenezc/SOTA-respuestas"
+   token = "github_pat_..."
+   ```
+
+   Cada respuesta llega como un *issue* a ese repo. Como el token es tuyo, GitHub **no** te avisa por correo
+   (no notifica tus propias acciones): activa *Include your own updates* en GitHub → Settings →
+   Notifications → Email, o usa el token de una cuenta bot que sea colaboradora del repo.
 
 Límites del plan gratis: ~1 GB de RAM (suficiente para ~20k artículos) y la app se duerme tras unos días sin
 uso (se despierta en ~30 s al abrirla).
