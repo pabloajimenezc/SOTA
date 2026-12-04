@@ -19,6 +19,7 @@ h1 {letter-spacing: -0.02em; font-weight: 700;}
        background: linear-gradient(120deg, #0B1A3A 0%, #1D4ED8 70%, #0EA5E9 100%);}
 .hero h1 {color: #fff; margin: 0 0 .4rem 0; font-size: 2.3rem;}
 .hero p {color: #DCE6FB; font-size: 1.05rem; margin: 0; max-width: 46rem;}
+.hero p.acro {color: #fff; font-size: .95rem; margin-bottom: .6rem; opacity: .9;}
 .step {font-size: .92rem; color: #334155;}
 .step b {color: #0B1220;}
 .stepper {display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; margin: -.4rem 0 .2rem 0;}
@@ -35,6 +36,8 @@ SURVEY = st.Page("app_pages/survey.py", title="Conversemos", icon=":material/for
 
 def home() -> None:
     st.html("""<div class="hero"><h1>SOTA Explorer</h1>
+    <p class="acro"><b>SOTA</b> = <i>State of the Art</i>, el estado del arte: lo que ya se ha investigado y
+    publicado sobre un tema.</p>
     <p>Construye y explora el estado del arte de cualquier área a partir de IEEE Xplore:
     búsqueda, limpieza asistida y mapas interactivos de temas, autores y tendencias.</p></div>""")
 
